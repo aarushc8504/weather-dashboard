@@ -1,6 +1,5 @@
 'use strict';
 
-// ── Auth guard ──────────────────────────────────────────────
 const currentUser = sessionStorage.getItem('nimbus_user');
 if (!currentUser) {
   window.location.href = 'index.html';
@@ -12,13 +11,9 @@ document.getElementById('logoutBtn').addEventListener('click', () => {
   window.location.href = 'index.html';
 });
 
-// ── Config ─────────────────────────────────────────────────
-// Uses Open-Meteo (free, no API key required) + Open-Meteo Geocoding API
-// Open-Meteo: https://open-meteo.com/
 const GEO_URL  = 'https://geocoding-api.open-meteo.com/v1/search';
 const WX_URL   = 'https://api.open-meteo.com/v1/forecast';
 
-// WMO weather interpretation codes → label + icon emoji
 const WMO = {
   0:  ['Clear sky', '☀️'],
   1:  ['Mainly clear', '🌤️'],
@@ -50,7 +45,6 @@ function interpretWMO(code) {
   return WMO[code] ?? ['Unknown', '🌡️'];
 }
 
-// ── DOM refs ───────────────────────────────────────────────
 const searchForm     = document.getElementById('searchForm');
 const cityInput      = document.getElementById('cityInput');
 const searchError    = document.getElementById('searchError');
@@ -59,7 +53,6 @@ const forecastSection = document.getElementById('forecastSection');
 const emptyState     = document.getElementById('emptyState');
 const loadingEl      = document.getElementById('loading');
 
-// ── Helpers ────────────────────────────────────────────────
 function showLoading() {
   emptyState.hidden    = true;
   currentCard.hidden   = true;
@@ -89,17 +82,15 @@ function shortDay(dateStr) {
   return d.toLocaleDateString('en-US', { weekday: 'long' });
 }
 
-// ── Geocoding ─────────────────────────────────────────────
 async function geocode(cityName) {
   const params = new URLSearchParams({ name: cityName, count: 1, language: 'en', format: 'json' });
   const res = await fetch(`${GEO_URL}?${params}`);
   if (!res.ok) throw new Error('Geocoding service unavailable.');
   const data = await res.json();
   if (!data.results?.length) throw new Error(`City "${cityName}" not found. Try a different name.`);
-  return data.results[0]; // { name, country, latitude, longitude, timezone }
+  return data.results[0];
 }
 
-// ── Weather fetch ─────────────────────────────────────────
 async function fetchWeather(lat, lon, timezone) {
   const params = new URLSearchParams({
     latitude: lat,
@@ -118,7 +109,7 @@ async function fetchWeather(lat, lon, timezone) {
       'temperature_2m_max',
       'temperature_2m_min',
     ].join(','),
-    forecast_days: 4, // today + 3 ahead
+    forecast_days: 4,
     wind_speed_unit: 'kmh',
   });
   const res = await fetch(`${WX_URL}?${params}`);
@@ -126,7 +117,6 @@ async function fetchWeather(lat, lon, timezone) {
   return res.json();
 }
 
-// ── Render current ────────────────────────────────────────
 function renderCurrent(location, wx) {
   const c = wx.current;
   const [label] = interpretWMO(c.weather_code);
@@ -142,10 +132,9 @@ function renderCurrent(location, wx) {
 
   document.getElementById('currentDesc').textContent = label;
 
-  // Icon as large emoji in an <img>-like element (we use a span overlay)
   const iconEl = document.getElementById('currentIcon');
   const [, emoji] = interpretWMO(c.weather_code);
-  // Render emoji as canvas-less SVG to keep <img> semantics
+
   iconEl.src = emojiToSVGDataURI(emoji);
   iconEl.alt = label;
 
@@ -160,12 +149,11 @@ function renderCurrent(location, wx) {
   currentCard.hidden = false;
 }
 
-// ── Render forecast ───────────────────────────────────────
 function renderForecast(wx) {
   const grid = document.getElementById('forecastGrid');
   grid.innerHTML = '';
 
-  // Skip index 0 (today), take next 3
+
   const days  = wx.daily.time.slice(1, 4);
   const codes = wx.daily.weather_code.slice(1, 4);
   const highs = wx.daily.temperature_2m_max.slice(1, 4);
@@ -190,7 +178,6 @@ function renderForecast(wx) {
   forecastSection.hidden = false;
 }
 
-// ── Emoji → SVG data URI helper ───────────────────────────
 function emojiToSVGDataURI(emoji) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
     <text y="52" font-size="52" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${emoji}</text>
@@ -198,7 +185,6 @@ function emojiToSVGDataURI(emoji) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-// ── Search handler ────────────────────────────────────────
 searchForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearError();
